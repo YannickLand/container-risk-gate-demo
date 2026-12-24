@@ -1,0 +1,45 @@
+name: Container risk gate
+
+on:
+  pull_request:
+    paths:
+      - "**/*compose*.yml"
+      - "**/*compose*.yaml"
+
+env:
+  TOOL_REPOSITORY: YannickLand/container-risk-factsheet
+  TOOL_COMMIT: c4936bde39b99736e05b1bdef8a8b6e64be72b19
+  IMAGE: container-risk-factsheet-api:c4936bd
+  FAIL_AT: Significant
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.TOOL_REPOSITORY }}
+          ref: ${{ env.TOOL_COMMIT }}
+          path: tool
+      - name: Restore the image from the cache
+        id: image-cache
+        if: ${{ vars.USE_IMAGE_CACHE != 'false' }}
+        uses: actions/cache@v4
+        with:
+          path: image.tar
+          key: image-${{ env.TOOL_COMMIT }}
+      - name: Load the cached image
+        if: ${{ steps.image-cache.outputs.cache-hit == 'true' }}
+        run: docker load --input image.tar
+      - name: Build the image
+        if: ${{ steps.image-cache.outputs.cache-hit != 'true' }}
+        run: |
+          docker build -f tool/config/docker/Dockerfile.api -t "$IMAGE" tool
+          docker save "$IMAGE" --output image.tar
+      - name: Analyse changed Compose files and apply the gate
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: bash gate/run_gate.sh

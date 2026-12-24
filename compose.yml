@@ -1,0 +1,8 @@
+services:
+  app:
+    image: alpine:3.20
+    cap_add: [SYS_PTRACE]
+    networks: [backend]
+networks:
+  backend:
+    internal: true
