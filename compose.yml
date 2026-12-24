@@ -1,7 +1,6 @@
 services:
   app:
     image: alpine:3.20
-    pid: host
     cap_add: [SYS_PTRACE]
     networks: [backend]
 networks:
